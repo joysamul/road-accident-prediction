@@ -8,7 +8,7 @@ import PageHeader from '../components/PageHeader'
 const defaults = {
   state: '', city: '', road_type: '', weather: '', visibility: '',
   traffic_density: '', hour: '18', lanes: '', traffic_signal: '1',
-  temperature: '', cause: '', festival: 'None',
+  temperature: '', cause: '', vehicles_involved: '1', casualties: '0', festival: 'None',
 }
 
 export default function Prediction({ metadata }) {
@@ -36,6 +36,8 @@ export default function Prediction({ metadata }) {
     lanes: form.lanes || String(metadata?.lanes?.[0] || 1),
     temperature: form.temperature || String(metadata?.temperature?.default ?? 25),
     cause: form.cause || metadata?.causes?.[0] || '',
+    vehicles_involved: form.vehicles_involved || String(metadata?.vehicles_involved?.[0] || 1),
+    casualties: form.casualties || String(metadata?.casualties?.[0] ?? 0),
   }
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }))
 
@@ -51,6 +53,8 @@ export default function Prediction({ metadata }) {
       lanes: Number(values.lanes),
       traffic_signal: Number(values.traffic_signal),
       temperature: Number(values.temperature),
+      vehicles_involved: Number(values.vehicles_involved),
+      casualties: Number(values.casualties),
       is_peak_hour: Number((hour >= 7 && hour <= 10) || (hour >= 16 && hour <= 20)),
     }
     try {
@@ -64,7 +68,7 @@ export default function Prediction({ metadata }) {
 
   return (
     <div className="page-wrap">
-      <PageHeader eyebrow="MACHINE LEARNING" title="Accident severity prediction" description="Estimate the recorded severity class for a scenario using only fields present in the training data." />
+      <PageHeader eyebrow="MACHINE LEARNING" title="Accident severity prediction" description="Classify the recorded severity of an accident using its observed conditions and casualty details." />
       <div className="prediction-layout">
         <form className="panel prediction-form" onSubmit={submit}>
           <div className="panel-title"><div><span className="section-icon"><BrainCircuit size={18} /></span><div><h2>Scenario details</h2><p>All inputs correspond to dataset fields.</p></div></div><span className="model-tag">EXPERIMENTAL MODEL</span></div>
@@ -82,6 +86,8 @@ export default function Prediction({ metadata }) {
                 <Field label="Number of lanes" value={values.lanes} onChange={(v) => update('lanes', v)} options={metadata.lanes} required />
                 <Field label="Traffic signal present" value={form.traffic_signal} onChange={(v) => update('traffic_signal', v)} options={[{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]} required />
                 <label className="input-field"><span>Temperature (°C)</span><input type="number" min={metadata.temperature?.min} max={metadata.temperature?.max} step="0.1" value={values.temperature} onChange={(e) => update('temperature', e.target.value)} required /></label>
+                <Field label="Vehicles involved" value={values.vehicles_involved} onChange={(v) => update('vehicles_involved', v)} options={metadata.vehicles_involved} required />
+                <Field label="Casualties recorded" value={values.casualties} onChange={(v) => update('casualties', v)} options={metadata.casualties} required />
                 <Field label="Festival" value={form.festival} onChange={(v) => update('festival', v)} options={metadata.festival} />
               </div>
               <button className="button-primary predict-submit" type="submit" disabled={busy || !values.state || !values.city}>
@@ -93,7 +99,7 @@ export default function Prediction({ metadata }) {
         </form>
         <PredictionResult result={result} busy={busy} />
       </div>
-      <div className="notice-box"><CircleHelp size={17} /><p><strong>Interpret with care.</strong> The classifier predicts severity among recorded accidents, not whether a crash will happen. The supplied dataset is synthetic and its available features do not currently support a reliable severity classification; this is not an operational road-safety tool.</p></div>
+      <div className="notice-box"><CircleHelp size={17} /><p><strong>Interpret with care.</strong> This model classifies recorded accidents using observed casualty counts. Because casualties are known after an accident, it cannot predict in advance whether a crash will happen or how severe a future crash will be. The supplied dataset is synthetic; do not use this estimate for real-world safety decisions.</p></div>
     </div>
   )
 }
@@ -108,7 +114,7 @@ function Field({ label, value, onChange, options = [], required = false }) {
 
 function PredictionResult({ result, busy }) {
   if (busy) return <section className="panel prediction-result result-pending"><LoadingState label="Model is evaluating the scenario…" /><small>The first request trains and evaluates the models on the held-out dataset.</small></section>
-  if (!result) return   <section className="panel prediction-result result-empty"><span className="result-empty-icon"><Sparkles size={23} /></span><h2>Your estimate will appear here</h2><p>Complete the supported scenario inputs to request a severity estimate from the API.</p><div className="result-empty-foot"><BadgeCheck size={15} /> Dataset-trained estimate with transparent model attribution</div></section>
+  if (!result) return   <section className="panel prediction-result result-empty"><span className="result-empty-icon"><Sparkles size={23} /></span><h2>Your estimate will appear here</h2><p>Enter the recorded accident conditions and casualty count to classify its severity.</p><div className="result-empty-foot"><BadgeCheck size={15} /> Dataset-trained estimate with transparent model attribution</div></section>
   const severity = result.severity.toLowerCase()
   const labels = { minor: 'Minor', major: 'Serious (major)', fatal: 'Fatal' }
   const validation = result.validation
