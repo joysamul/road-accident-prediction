@@ -38,6 +38,7 @@ def metadata() -> dict:
         "severities": sorted(data["accident_severity"].dropna().unique().tolist()),
         "causes": sorted(data["cause"].dropna().unique().tolist()),
         "vehicles_involved": sorted(data["vehicles_involved"].dropna().astype(int).unique().tolist()),
+        "casualties": sorted(data["casualties"].dropna().astype(int).unique().tolist()),
         "weather": sorted(data["weather"].dropna().unique().tolist()),
         "visibility": sorted(data["visibility"].dropna().unique().tolist()),
         "traffic_density": sorted(data["traffic_density"].dropna().unique().tolist()),
