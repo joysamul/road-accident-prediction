@@ -19,7 +19,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from backend.services.data_service import get_dataset
 
 CATEGORICAL = ["state", "city", "road_type", "weather", "visibility", "traffic_density", "cause", "festival"]
-NUMERIC = ["hour", "lanes", "traffic_signal", "temperature", "is_peak_hour"]
+NUMERIC = ["hour", "lanes", "traffic_signal", "temperature", "is_peak_hour", "vehicles_involved", "casualties"]
 FEATURES = CATEGORICAL + NUMERIC
 TARGET = "accident_severity"
 _MODEL_LOCK = Lock()
