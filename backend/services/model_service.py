@@ -67,7 +67,7 @@ class ModelBundle:
 
         candidates = [
             ("Logistic Regression", LogisticRegression(
-                max_iter=350, class_weight="balanced", solver="lbfgs", n_jobs=1
+                max_iter=350, class_weight="balanced", solver="lbfgs"
             )),
             ("Random Forest", RandomForestClassifier(
                 n_estimators=64, max_depth=14, min_samples_leaf=3,
