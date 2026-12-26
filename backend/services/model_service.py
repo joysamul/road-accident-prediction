@@ -1,4 +1,3 @@
-from functools import lru_cache
 from threading import Lock
 from typing import Any
 
@@ -24,6 +23,7 @@ NUMERIC = ["hour", "lanes", "traffic_signal", "temperature", "is_peak_hour"]
 FEATURES = CATEGORICAL + NUMERIC
 TARGET = "accident_severity"
 _MODEL_LOCK = Lock()
+_MODEL_BUNDLE: "ModelBundle | None" = None
 
 
 def _pipeline(classifier: Any) -> Pipeline:
@@ -80,16 +80,20 @@ class ModelBundle:
         # Keep CPU use predictable on Render's small single-instance plan.
         try:
             from threadpoolctl import threadpool_limits
-            threadpool_limits(limits=1)
+            thread_context = threadpool_limits(limits=1)
         except ImportError:
-            pass
+            thread_context = None
 
-        for name, classifier in candidates:
-            fitted = _pipeline(classifier)
-            fitted.fit(X_train, y_train)
-            predicted = fitted.predict(X_test)
-            metrics.append({"name": name, **_classification_metrics(y_test, predicted)})
-            self.pipelines[name] = fitted
+        try:
+            for name, classifier in candidates:
+                fitted = _pipeline(classifier)
+                fitted.fit(X_train, y_train)
+                predicted = fitted.predict(X_test)
+                metrics.append({"name": name, **_classification_metrics(y_test, predicted)})
+                self.pipelines[name] = fitted
+        finally:
+            if thread_context is not None:
+                thread_context.restore_original_limits()
 
         baseline = DummyClassifier(strategy="most_frequent").fit(X_train, y_train)
         baseline_metrics = {
@@ -173,12 +177,13 @@ class ModelBundle:
         }
 
 
-@lru_cache(maxsize=1)
 def get_model_bundle() -> ModelBundle:
-    # functools.lru_cache alone may run the wrapped function more than once
-    # when simultaneous first requests arrive; serialize the first training run.
-    with _MODEL_LOCK:
-        return ModelBundle()
+    global _MODEL_BUNDLE
+    if _MODEL_BUNDLE is None:
+        with _MODEL_LOCK:
+            if _MODEL_BUNDLE is None:
+                _MODEL_BUNDLE = ModelBundle()
+    return _MODEL_BUNDLE
 
 
 def _source_feature(transformed_name: str) -> str:
