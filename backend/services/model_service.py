@@ -31,7 +31,7 @@ def _pipeline(classifier: Any) -> Pipeline:
         transformers=[
             ("categorical", Pipeline([
                 ("imputer", SimpleImputer(strategy="most_frequent")),
-                ("onehot", OneHotEncoder(handle_unknown="ignore")),
+                ("onehot", OneHotEncoder(handle_unknown="ignore", min_frequency=10, dtype=np.float32)),
             ]), CATEGORICAL),
             ("numeric", Pipeline([
                 ("imputer", SimpleImputer(strategy="median")),
@@ -59,18 +59,18 @@ class ModelBundle:
         data = get_dataset()
         data = data.dropna(subset=[TARGET]).copy()
         self.labels = sorted(data[TARGET].astype(str).unique().tolist())
-        X = data[FEATURES]
+        X = data[FEATURES].copy()
+        X[NUMERIC] = X[NUMERIC].astype("float32")
         y = data[TARGET].astype(str)
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=0.2, random_state=42, stratify=y
         )
 
+        # A single compact forest is more reliable on Render's 512 MB / low-CPU instance
+        # than fitting several competing estimators on every cold start.
         candidates = [
-            ("Logistic Regression", LogisticRegression(
-                max_iter=350, class_weight="balanced", solver="lbfgs"
-            )),
             ("Random Forest", RandomForestClassifier(
-                n_estimators=64, max_depth=14, min_samples_leaf=3,
+                n_estimators=40, max_depth=12, min_samples_leaf=4,
                 max_features="sqrt", class_weight="balanced_subsample",
                 random_state=42, n_jobs=1,
             )),
