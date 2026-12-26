@@ -50,30 +50,51 @@ export default function Reports({ metadata }) {
 function createPdf(report, filters) {
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
   const pageWidth = pdf.internal.pageSize.getWidth()
+  const pageHeight = pdf.internal.pageSize.getHeight()
   const margin = 18
+  const bottom = pageHeight - margin
   const title = 'RoadSafe AI | Accident Analysis'
-  const scope = [filters.city !== 'All' ? filters.city : null, filters.state !== 'All' ? filters.state : 'India', filters.year !== 'All' ? filters.year : 'All recorded years'].filter(Boolean).join(' · ')
-  pdf.setFillColor(15, 23, 42)
-  pdf.rect(0, 0, pageWidth, 48, 'F')
-  pdf.setTextColor(248, 250, 252)
-  pdf.setFont('helvetica', 'bold')
-  pdf.setFontSize(18)
-  pdf.text(title, margin, 22)
-  pdf.setFont('helvetica', 'normal')
-  pdf.setFontSize(10)
-  pdf.setTextColor(203, 213, 225)
-  pdf.text(scope, margin, 32)
-  pdf.text(`Generated ${new Date().toLocaleDateString()}`, margin, 40)
+  const scope = [
+    filters.city !== 'All' ? filters.city : null,
+    filters.state !== 'All' ? filters.state : 'India',
+    filters.year !== 'All' ? filters.year : 'All recorded years',
+  ].filter(Boolean).join(' · ')
 
-  let y = 62
-  const summary = report.summary
-  pdf.setTextColor(15, 23, 42)
-  pdf.setFont('helvetica', 'bold')
-  pdf.setFontSize(13)
-  pdf.text('Selected data overview', margin, y)
-  y += 10
+  const drawPageHeading = (continuation = false) => {
+    pdf.setFillColor(15, 23, 42)
+    pdf.rect(0, 0, pageWidth, 38, 'F')
+    pdf.setTextColor(248, 250, 252)
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(continuation ? 14 : 18)
+    pdf.text(continuation ? 'RoadSafe AI | Accident Analysis (continued)' : title, margin, 20)
+    pdf.setFont('helvetica', 'normal')
+    pdf.setFontSize(9)
+    pdf.setTextColor(203, 213, 225)
+    pdf.text(scope, margin, 29)
+  }
+
+  let y = 52
+  drawPageHeading()
+  const ensureSpace = (height) => {
+    if (y + height > bottom) {
+      pdf.addPage()
+      drawPageHeading(true)
+      y = 48
+    }
+  }
+  const sectionTitle = (text) => {
+    ensureSpace(15)
+    pdf.setTextColor(15, 23, 42)
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(12)
+    pdf.text(text, margin, y)
+    y += 9
+  }
+
+  sectionTitle('Selected data overview')
   pdf.setFont('helvetica', 'normal')
-  pdf.setFontSize(10)
+  pdf.setFontSize(9)
+  const summary = report.summary
   const stats = [
     ['Accident records', summary.accidents.toLocaleString()],
     ['Fatal-classified records', summary.fatal_classified.toLocaleString()],
@@ -83,64 +104,68 @@ function createPdf(report, filters) {
     [`Year-over-year change${summary.year_change_period ? ` (${summary.year_change_period})` : ''}`, summary.year_change_percent == null ? 'Not available' : `${summary.year_change_percent}%`],
   ]
   stats.forEach(([label, value]) => {
+    ensureSpace(8)
     pdf.setTextColor(71, 85, 105)
     pdf.text(label, margin, y)
     pdf.setTextColor(15, 23, 42)
     pdf.setFont('helvetica', 'bold')
     pdf.text(value, pageWidth - margin, y, { align: 'right' })
     pdf.setFont('helvetica', 'normal')
-    y += 8
+    y += 7
   })
-  y += 7
-  pdf.setFont('helvetica', 'bold')
-  pdf.setFontSize(13)
-  pdf.text('Historical accident trend', margin, y)
-  y += 8
+
+  y += 5
+  sectionTitle('Historical accident trend')
   pdf.setFont('helvetica', 'normal')
   pdf.setFontSize(9)
+  const maxTrend = Math.max(...report.trends.map((row) => row.count), 1)
   report.trends.forEach(({ year, count }) => {
+    ensureSpace(8)
     pdf.setTextColor(71, 85, 105)
     pdf.text(String(year), margin, y)
     pdf.setFillColor(59, 130, 246)
-    const width = Math.min(100, count / Math.max(...report.trends.map((r) => r.count), 1) * 100)
+    const width = Math.min(100, count / maxTrend * 100)
     pdf.roundedRect(margin + 20, y - 3, width, 4, 1, 1, 'F')
     pdf.setTextColor(15, 23, 42)
     pdf.text(count.toLocaleString(), margin + 125, y)
-    y += 8
+    y += 7
   })
-  y += 8
-  pdf.setFont('helvetica', 'bold')
-  pdf.setFontSize(13)
-  pdf.text('Leading recorded causes', margin, y)
-  y += 8
+
+  y += 5
+  sectionTitle('Leading recorded causes')
   pdf.setFont('helvetica', 'normal')
   pdf.setFontSize(9)
-  report.causes.slice(0, 6).forEach(({ name, count }) => {
+  report.causes.slice(0, 8).forEach(({ name, count }) => {
+    ensureSpace(7)
     pdf.setTextColor(71, 85, 105)
-    pdf.text(name, margin, y)
+    pdf.text(String(name).slice(0, 70), margin, y)
     pdf.setTextColor(15, 23, 42)
     pdf.text(count.toLocaleString(), pageWidth - margin, y, { align: 'right' })
     y += 7
   })
-  y += 5
-  pdf.setFont('helvetica', 'bold')
-  pdf.setFontSize(11)
-  pdf.text('Road safety reminders', margin, y)
-  y += 7
+
+  y += 4
+  sectionTitle('Road safety reminders')
   pdf.setFont('helvetica', 'normal')
   pdf.setFontSize(9)
   pdf.setTextColor(71, 85, 105)
-  const reminders = pdf.splitTextToSize('Follow posted speed limits, adapt to weather and visibility, avoid impaired or distracted driving, and use appropriate safety restraints.', pageWidth - margin * 2)
+  const reminders = pdf.splitTextToSize(
+    'Follow posted speed limits, adapt to weather and visibility, avoid impaired or distracted driving, and use appropriate safety restraints.',
+    pageWidth - margin * 2,
+  )
+  ensureSpace(reminders.length * 5 + 3)
   pdf.text(reminders, margin, y)
   y += reminders.length * 5 + 5
-  pdf.setFont('helvetica', 'bold')
-  pdf.setTextColor(15, 23, 42)
-  pdf.text('Source & limitations', margin, y)
-  y += 6
+
+  sectionTitle('Source & limitations')
   pdf.setFont('helvetica', 'normal')
   pdf.setFontSize(8)
   pdf.setTextColor(71, 85, 105)
-  const caveat = pdf.splitTextToSize('Source: data/raw/indian_roads_dataset.csv (20,000 synthetic records). Descriptive statistics only; records are not official observations. Fatal-classified records are not a separately measured death count. This report is not a prediction of accident probability and must not guide real-world safety decisions.', pageWidth - margin * 2)
+  const caveat = pdf.splitTextToSize(
+    'Source: data/raw/indian_roads_dataset.csv (20,000 synthetic records). Descriptive statistics only; records are not official observations. Fatal-classified records are not a separately measured death count. This report is not a prediction of accident probability and must not guide real-world safety decisions.',
+    pageWidth - margin * 2,
+  )
+  ensureSpace(caveat.length * 4 + 3)
   pdf.text(caveat, margin, y)
   pdf.save('roadsafe-accident-analysis.pdf')
 }
