@@ -22,8 +22,8 @@ class PredictionInput(BaseModel):
     traffic_signal: int = Field(ge=0, le=1)
     temperature: float = Field(ge=-30, le=60)
     cause: str
-    vehicles_involved: int = Field(ge=1, le=5)
-    casualties: int = Field(ge=0, le=5)
+    vehicles_involved: int = Field(default=1, ge=1, le=5)
+    casualties: int = Field(default=0, ge=0, le=5)
     is_peak_hour: int = Field(ge=0, le=1)
     festival: str = "None"
 
