@@ -55,6 +55,7 @@ def metadata() -> dict:
     }
 
 
+@lru_cache(maxsize=128)
 @router.get("/analytics")
 def analytics(
     state: str | None = None, city: str | None = None, year: str | None = None,
